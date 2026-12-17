@@ -60,11 +60,13 @@ export class MeshAdaptorGl implements MeshAdaptor {
 
   /**
    * A reallocated atlas or morph store rebuilds the draw data; a grown geometry store needs no rebuild, since this
-   * re-binds its texture every frame, as it does the bone pit's
+   * re-binds its texture every frame, as it does the bone pit's. What atlas growth replaced is freed here: a WebGL
+   * draw reads its buffers when it is issued, so no draw left reads them
    */
   public update(): void {
     const { atlasPool, geometryDataStoreBuffer: geometryStore, morphStoreBuffer: morphStore } = this._renderer.mesh3d;
     atlasPool.update();
+    atlasPool.releaseRetired();
     geometryStore.update();
 
     if (

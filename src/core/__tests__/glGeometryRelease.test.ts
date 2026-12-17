@@ -89,7 +89,7 @@ describe('pass- and atlas-owned geometries leave the WebGL geometry hash when de
     }
   });
 
-  it('drops the live and every retired atlas wrapper when a GeometryAtlas is destroyed', async () => {
+  it('drops the wrappers growth replaced once a view draws, and the live one when a GeometryAtlas is destroyed', async () => {
     const app = await getApp<Renderer>({
       id: 'gl-geometry-release-atlas',
       appOptions: { preference: 'webgl', width: SIZE, height: SIZE },
@@ -104,20 +104,24 @@ describe('pass- and atlas-owned geometries leave the WebGL geometry hash when de
       app.render();
       app.render();
 
+      const before = Object.values(renderer.mesh3d.atlasPool._atlases);
+      const first = before.map((atlas) => atlas.geometry?.uid).filter((uid): uid is number => uid != null);
+      expect(managedCount(renderer, first)).toBe(first.length);
+
       for (let i = 0; i < CUBES_PAST_ATLAS_CAPACITY; i++) view3d.root.addChild(cubeMesh(material));
       app.render();
       app.render();
 
       const atlases = Object.values(renderer.mesh3d.atlasPool._atlases);
       const live = atlases.map((atlas) => atlas.geometry?.uid).filter((uid): uid is number => uid != null);
-      const retired = atlases.flatMap((atlas) => atlas._retiredGeometries.map((wrapper) => wrapper.uid));
-      expect(retired.length).toBeGreaterThan(0);
+      const replaced = first.filter((uid) => !live.includes(uid));
+      expect(replaced.length).toBeGreaterThan(0);
+      expect(atlases.flatMap((atlas) => atlas._retiredGeometries)).toHaveLength(0);
+      expect(managedCount(renderer, replaced)).toBe(0);
       expect(managedCount(renderer, live)).toBe(live.length);
-      expect(managedCount(renderer, retired)).toBeGreaterThan(0);
 
       for (const atlas of atlases) atlas.destroy();
       expect(managedCount(renderer, live)).toBe(0);
-      expect(managedCount(renderer, retired)).toBe(0);
     } finally {
       app.destroy(true, { children: true });
     }

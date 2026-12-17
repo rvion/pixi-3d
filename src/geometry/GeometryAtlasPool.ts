@@ -75,6 +75,11 @@ export class GeometryAtlasPool {
     for (const key in this._atlases) this._atlases[key].update();
   }
 
+  /** Frees what growth replaced in every atlas; see {@link GeometryAtlas#releaseRetired} for when it is safe */
+  public releaseRetired(): void {
+    for (const key in this._atlases) this._atlases[key].releaseRetired();
+  }
+
   /** Destroys every atlas, leaving the pool usable; named for pixi's `Cleanable`, which the registry calls */
   public clear(): void {
     for (const key in this._atlases) this._atlases[key].destroy();

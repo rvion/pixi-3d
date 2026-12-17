@@ -34,9 +34,12 @@ export class GeometryAtlas {
 
   private _vertexBuffer: Buffer3D;
   private _indexBuffer: Buffer3D;
-  /** Buffers growth replaced, kept until `destroy` because draws recorded earlier in the frame may still read them */
+  /**
+   * Buffers growth replaced, kept until `releaseRetired` or `destroy` because draws recorded earlier in the frame may
+   * still read them
+   */
   private readonly _retiredBuffers: Buffer3D[] = [];
-  /** Kept until `destroy`, like `_retiredBuffers` */
+  /** Kept until `releaseRetired` or `destroy`, like `_retiredBuffers` */
   private readonly _retiredGeometries: Geometry[] = [];
   private _vertexCount = 0;
   private _indexCount = 0;
@@ -383,6 +386,31 @@ export class GeometryAtlas {
   }
 
   /**
+   * Frees the buffers and merged geometries that growth replaced, CPU copy and GPU buffer alike
+   *
+   * Growth doubles the buffers, so what it replaced holds about as much as the live pair. Call it once no draw
+   * recorded against them can still run: on WebGL, any time after the draws issued before the growth; on WebGPU,
+   * once the frame's commands are submitted.
+   * @example
+   * ```ts
+   * atlas.add(geometry); // grows: the old buffers are retired
+   * atlas.update();
+   * atlas.releaseRetired();
+   * ```
+   */
+  public releaseRetired(): void {
+    for (let i = 0; i < this._retiredGeometries.length; i++) {
+      this._retiredGeometries[i].destroy(false);
+    }
+    this._retiredGeometries.length = 0;
+
+    for (let i = 0; i < this._retiredBuffers.length; i++) {
+      this._retiredBuffers[i].destroy();
+    }
+    this._retiredBuffers.length = 0;
+  }
+
+  /**
    * Destroys the merged geometries without their buffers, which they share, then each buffer once. Packed
    * geometries keep their allocations here, so `add` into another atlas copies them in afresh
    */
@@ -396,14 +424,8 @@ export class GeometryAtlas {
     this._vertexBuffer.destroy();
     this._indexBuffer.destroy();
 
-    for (let i = 0; i < this._retiredGeometries.length; i++) {
-      this._retiredGeometries[i].destroy(false);
-    }
+    this.releaseRetired();
     (this._retiredGeometries as Geometry[] | null) = null;
-
-    for (let i = 0; i < this._retiredBuffers.length; i++) {
-      this._retiredBuffers[i].destroy();
-    }
     (this._retiredBuffers as Buffer3D[] | null) = null;
 
     this._vertexBuffer = null!;

@@ -48,3 +48,46 @@ describe('GeometryAtlas.destroy', () => {
     reference.destroy(true);
   });
 });
+
+describe('GeometryAtlas.releaseRetired', () => {
+  it('frees what growth replaced and keeps the live buffers drawing', () => {
+    const reference = new Geometry3D({
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+      indices: new Uint32Array([0, 1, 2]),
+    });
+
+    const atlas = new GeometryAtlas({
+      referenceGeometry: reference,
+      initialVertexCapacity: 4,
+      initialIndexCapacity: 4,
+    });
+
+    const internals = atlas as unknown as AtlasBuffers;
+    const initialVertexBuffer = internals._vertexBuffer;
+    const initialIndexBuffer = internals._indexBuffer;
+    const initialMergedGeometry = atlas.geometry;
+
+    const positions = new Float32Array(100 * 3);
+    const indices = new Uint32Array(150);
+    for (let i = 0; i < indices.length; i++) indices[i] = i % 100;
+    const oversized = new Geometry3D({ positions, indices });
+    const allocation = atlas.add(oversized);
+
+    atlas.releaseRetired();
+
+    expect(initialVertexBuffer.destroyed).toBe(true);
+    expect(initialIndexBuffer.destroyed).toBe(true);
+    expect(initialMergedGeometry.buffers).toBe(null);
+    expect(internals._vertexBuffer.destroyed).toBe(false);
+    expect(internals._indexBuffer.destroyed).toBe(false);
+    expect(atlas.geometry.buffers).not.toBe(null);
+    expect(oversized._geometryAtlasAllocation).toBe(allocation);
+
+    atlas.releaseRetired();
+    atlas.destroy();
+    expect(internals._vertexBuffer).toBe(null);
+
+    oversized.destroy(true);
+    reference.destroy(true);
+  });
+});
